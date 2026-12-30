@@ -401,13 +401,27 @@
   }
 
   /* ---------- 給醫生看 ---------- */
+  function kind(m) { // 同一種藥、同一種顆粒算一欄；舊紀錄「5 mg」就是「1 顆 (5 mg)」
+    var old = m.name === 'FK 506' && m.unit === 'mg', u = old ? '顆 (5 mg)' : String(m.unit), p = /^(.*?)\s*[(（](.+)[)）]$/.exec(u);
+    return { key: m.name + '|' + u, name: m.name, unit: p ? p[1] : u, size: p ? p[2] : '', n: old ? m.dose / 5 : m.dose };
+  }
+  function pills(r, c) { var p = r.pills[c.key]; return p ? Math.round(p.n * 100) / 100 + ' ' + c.unit : '—'; }
+  function pillCols(rows) {
+    var o = {};
+    rows.forEach(function (r) { Object.keys(r.pills).forEach(function (k) { o[k] = r.pills[k].c; }); });
+    if (!Object.keys(o).length) planOf(today()).forEach(function (m) { var c = kind(m); o[c.key] = c; });
+    return Object.keys(o).sort().map(function (k) { return o[k]; });
+  }
   function summary(n) {
     var out = [];
     for (var i = n - 1; i >= 0; i--) {
       var d = shift(today(), -i), items = sorted(planOf(d)), got = takenOf(d), t = now();
       var due = items.filter(function (m) { return got[m.id] || d < today() || m.time <= t; });
+      var ps = {}, put = function (m, eaten) { var c = kind(m), p = ps[c.key] = ps[c.key] || { c: c, n: 0, miss: false }; if (eaten) p.n += c.n; else p.miss = true; };
+      due.forEach(function (m) { if (!got[m.id]) put(m, false); });
+      Object.keys(got).forEach(function (k) { put(got[k], true); });
       var w = last(of(d, 'wt')), U = of(d, 'urine'), P = of(d, 'water');
-      out.push({ d: d, any: of(d).length > 0, wt: w ? w.v : null,
+      out.push({ d: d, any: of(d).length > 0, pills: ps, wt: w ? w.v : null,
         bp: of(d, 'bp').sort(function (a, b) { return a.t < b.t ? -1 : 1; }).map(function (b) { return b.v + '/' + b.lo; }),
         pee: U.length ? sum(U) : null, peeN: U.length, water: P.length ? sum(P) : null,
         due: due.length, took: due.filter(function (m) { return got[m.id]; }).length,
@@ -422,13 +436,13 @@
     return order.map(function (k) { return k + '：' + g[k].join('、'); });
   }
   function paint(rows) { // 直接畫成一張圖，傳 LINE 給醫生
-    var W = 1080, meds = medLine(), miss = [], rh = 78, y;
+    var pc = pillCols(rows), W = Math.max(1080, 850 + pc.length * 155), meds = medLine(), miss = [], rh = 78, y;
     rows.forEach(function (r) { r.h = Math.max(1, r.bp.length) * 38 + 40; if (r.miss.length) miss.push(nice(r.d) + ' ' + r.miss.join('、')); });
     var c = document.createElement('canvas'), x = c.getContext('2d'), F = '-apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
     function font(s, b) { x.font = (b ? '700 ' : '400 ') + s + 'px ' + F; }
     function wrap(text, max) { var o = [], l = ''; text.split('').forEach(function (ch) { if (x.measureText(l + ch).width > max) { o.push(l); l = ''; } l += ch; }); o.push(l); return o; }
     font(28); var ml = []; miss.forEach(function (m) { ml = ml.concat(wrap(m, W - 96)); });
-    var H = 150 + 50 + meds.length * 44 + 30 + 66 + rows.reduce(function (a, r) { return a + r.h; }, 0) + rh + 40 + (ml.length ? 56 + ml.length * 40 : 48) + 40;
+    var H = 150 + 50 + meds.length * 44 + 30 + 92 + rows.reduce(function (a, r) { return a + r.h; }, 0) + rh + 40 + (ml.length ? 56 + ml.length * 40 : 48) + 40;
     c.width = W; c.height = H;
     x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
     x.fillStyle = '#123a63'; x.fillRect(0, 0, W, 130);
@@ -437,33 +451,36 @@
     y = 168; x.fillStyle = '#12304f'; font(30, 1); x.fillText('目前用藥（自行填寫）', 48, y); y += 46; font(30);
     meds.forEach(function (m) { x.fillText(m, 48, y); y += 44; });
     y += 14;
-    var cols = [[48, '日期'], [250, '體重 kg'], [410, '血壓'], [600, '尿量 cc'], [790, '喝水 cc'], [945, '吃藥']];
-    x.fillStyle = '#dfeaf3'; x.fillRect(0, y, W, 66); x.fillStyle = '#123a63'; font(28, 1);
-    cols.forEach(function (k) { x.fillText(k[1], k[0], y + 33); }); y += 66;
+    var cols = [[48, '日期'], [240, '體重 kg'], [380, '血壓'], [520, '尿量 cc'], [700, '喝水 cc']];
+    x.fillStyle = '#dfeaf3'; x.fillRect(0, y, W, 92); x.fillStyle = '#123a63'; font(28, 1);
+    cols.forEach(function (k) { x.fillText(k[1], k[0], y + 46); });
+    pc.forEach(function (c, i) { var l = 850 + i * 155; font(28, 1); x.fillText(c.name, l, y + 30, 145); font(23); x.fillText(c.size ? '每' + c.unit + ' ' + c.size : '一天共吃', l, y + 64, 145); });
+    y += 92;
     rows.forEach(function (r, i) {
       if (i % 2) { x.fillStyle = '#f5f8fb'; x.fillRect(0, y, W, r.h); }
       var m = y + r.h / 2; x.fillStyle = '#12304f'; font(32, 1); x.fillText(nice(r.d), 48, m); font(32);
-      x.fillText(r.wt == null ? '—' : String(r.wt), 250, m);
-      if (!r.bp.length) x.fillText('—', 410, m);
-      r.bp.forEach(function (b, j) { x.fillText(b, 410, m + (j - (r.bp.length - 1) / 2) * 38); });
-      x.fillText(r.pee == null ? '—' : String(r.pee), 600, m);
-      if (r.peeN) { var pw = x.measureText(String(r.pee)).width; font(24); x.fillStyle = '#55697f'; x.fillText(r.peeN + ' 次', 600 + pw + 12, m + 2); x.fillStyle = '#12304f'; font(32); }
-      x.fillText(r.water == null ? '—' : String(r.water), 790, m);
-      if (r.due && r.took < r.due) { x.fillStyle = '#a83a1f'; font(32, 1); }
-      x.fillText(r.due ? r.took + '/' + r.due : '—', 945, m); y += r.h;
+      x.fillText(r.wt == null ? '—' : String(r.wt), 240, m);
+      if (!r.bp.length) x.fillText('—', 380, m);
+      r.bp.forEach(function (b, j) { x.fillText(b, 380, m + (j - (r.bp.length - 1) / 2) * 38); });
+      x.fillText(r.pee == null ? '—' : String(r.pee), 520, m);
+      if (r.peeN) { var pw = x.measureText(String(r.pee)).width; font(24); x.fillStyle = '#55697f'; x.fillText(r.peeN + ' 次', 520 + pw + 12, m + 2); x.fillStyle = '#12304f'; font(32); }
+      x.fillText(r.water == null ? '—' : String(r.water), 700, m);
+      pc.forEach(function (c, i) { var p = r.pills[c.key], bad = p && p.miss; x.fillStyle = bad ? '#a83a1f' : '#12304f'; font(32, bad); x.fillText(pills(r, c), 850 + i * 155, m, 145); });
+      y += r.h;
     });
     x.fillStyle = '#123a63'; x.fillRect(0, y, W, 3);
     var a = y + rh / 2; x.fillStyle = '#12304f'; font(30, 1); x.fillText('日平均（不含今天）', 48, a);
-    x.fillText(String(avg(rows, 'pee') == null ? '—' : avg(rows, 'pee')), 600, a); x.fillText(String(avg(rows, 'water') == null ? '—' : avg(rows, 'water')), 790, a);
+    x.fillText(String(avg(rows, 'pee') == null ? '—' : avg(rows, 'pee')), 520, a); x.fillText(String(avg(rows, 'water') == null ? '—' : avg(rows, 'water')), 700, a);
     y += rh + 40; x.fillStyle = '#a83a1f'; font(28, 1);
     if (ml.length) { x.fillText('沒有按「吃了」的藥（可能漏吃或忘了按）', 48, y); y += 48; font(28); x.fillStyle = '#12304f'; ml.forEach(function (l) { x.fillText(l, 48, y); y += 40; }); }
     else { x.fillStyle = '#22704c'; x.fillText(rows.some(function (r) { return r.due; }) ? '這段期間到時間的藥都有記錄' : '這段期間沒有用藥紀錄', 48, y); }
     return c;
   }
   function textOf(rows) {
+    var pc = pillCols(rows);
     return ['腎臟移植後居家紀錄 ' + nice(rows[0].d) + ' 到 ' + nice(rows[rows.length - 1].d)].concat(medLine(), rows.filter(function (r) { return r.any; }).map(function (r) {
       return nice(r.d) + ' 體重 ' + (r.wt == null ? '—' : r.wt) + '｜血壓 ' + (r.bp.join('、') || '—') + '｜尿量 ' + (r.pee == null ? '—' : r.pee + '（' + r.peeN + ' 次）') +
-        '｜喝水 ' + (r.water == null ? '—' : r.water) + '｜吃藥 ' + r.took + '/' + r.due + (r.miss.length ? '，沒記錄：' + r.miss.join('、') : '');
+        '｜喝水 ' + (r.water == null ? '—' : r.water) + pc.map(function (c) { return '｜' + c.name + (c.size ? '（' + c.size + '）' : '') + ' ' + pills(r, c); }).join('') + (r.miss.length ? '，沒記錄：' + r.miss.join('、') : '');
     })).join('\n');
   }
   function give(blob, name) { // 有分享功能就用分享，沒有就下載
