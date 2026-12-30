@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>腎護日記</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="腎護日記">
+<meta name="theme-color" content="#123a63">
+<style>
+  :root { --ink: #12304f; --soft: #55697f; --line: #cfdbe6; --bg: #eef4f8; --navy: #123a63; --fk: #b0255c; --fkbg: #fbe9f0; --my: #1d62a8; --mybg: #e6f0fa;
+    --water: #0f7490; --urine: #8a5a00; --urinebg: #fdf3dc; --ok: #22704c; --okbg: #e4f2ea; --warn: #a83a1f; }
+  * { box-sizing: border-box; border-radius: 0; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; font-size: 18px; line-height: 1.45;
+    color: var(--ink); background: var(--bg); font-variant-numeric: tabular-nums; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; touch-action: manipulation; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #f0a020; outline-offset: 2px; }
+  header { background: var(--navy); color: #fff; padding: calc(10px + env(safe-area-inset-top)) 8px 10px; position: sticky; top: 0; z-index: 3; }
+  .day { max-width: 560px; margin: 0 auto; display: flex; align-items: center; }
+  .day button { flex: none; width: 54px; height: 50px; border: 0; background: none; color: #fff; font-size: 26px; }
+  .day button:disabled { opacity: .25; }
+  .day div { flex: 1; text-align: center; font-size: 22px; font-weight: 800; }
+  .day small { display: block; font-size: 15px; font-weight: 500; opacity: .85; }
+  main { max-width: 560px; margin: 0 auto; padding: 14px 14px calc(110px + env(safe-area-inset-bottom)); }
+  h2 { font-size: 20px; margin: 24px 0 10px; display: flex; justify-content: space-between; align-items: baseline; }
+  h2:first-child { margin-top: 4px; }
+  h2 span { font-size: 16px; font-weight: 600; color: var(--soft); }
+  .med { display: flex; align-items: stretch; background: #fff; border: 1px solid var(--line); border-left: 8px solid var(--c); margin-bottom: 10px; min-height: 80px; }
+  .med .when { flex: none; width: 82px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; }
+  .med .what { flex: 1; min-width: 0; align-self: center; padding: 10px 4px; font-size: 20px; font-weight: 800; color: var(--c); }
+  .med .what small { display: block; font-size: 16px; font-weight: 600; color: var(--ink); }
+  .med .what em { font-style: normal; color: var(--warn); }
+  .med button { flex: none; width: 104px; border: 0; background: var(--c); color: #fff; font-size: 20px; font-weight: 800; }
+  .med.done button { background: var(--okbg); color: var(--ok); font-size: 17px; }
+  .med.due { outline: 3px solid var(--c); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .total { background: #fff; border: 1px solid var(--line); border-top: 6px solid var(--c); padding: 10px 12px; }
+  .total b { display: block; font-size: 32px; line-height: 1.2; color: var(--c); }
+  .total b i { font-style: normal; font-size: 17px; margin-left: 3px; }
+  .total span { font-size: 16px; color: var(--soft); }
+  .quick { display: grid; gap: 8px; margin-top: 10px; }
+  .quick button { min-height: 62px; border: 0; background: var(--c); color: #fff; font-size: 20px; font-weight: 800; padding: 6px; }
+  .quick button.alt { background: #fff; color: var(--c); border: 2px solid var(--c); min-height: 52px; font-size: 18px; }
+  .plain { width: 100%; min-height: 58px; background: #fff; border: 2px solid var(--navy); color: var(--navy); font-size: 19px; font-weight: 800; padding: 8px 12px; }
+  .plain.main { background: var(--navy); color: #fff; }
+  .plain + .plain { margin-top: 10px; }
+  .meas button { text-align: left; background: #fff; border: 1px solid var(--line); padding: 12px; min-height: 92px; }
+  .meas button b { display: block; font-size: 25px; line-height: 1.25; }
+  .meas button span { font-size: 16px; color: var(--soft); }
+  .log { background: #fff; border: 1px solid var(--line); }
+  .log div { display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 14px; border-bottom: 1px solid var(--line); }
+  .log div:last-child { border: 0; }
+  .log time { font-weight: 700; width: 54px; }
+  .log span { flex: 1; min-width: 0; }
+  .log button { border: 0; background: none; min-width: 60px; min-height: 48px; color: var(--soft); font-size: 16px; text-decoration: underline; }
+  .empty { padding: 14px; margin: 0; color: var(--soft); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; background: #fff; border-top: 2px solid var(--navy); padding-bottom: env(safe-area-inset-bottom); }
+  nav button { flex: 1; min-height: 62px; border: 0; background: #fff; font-size: 19px; font-weight: 700; color: var(--soft); }
+  nav button[aria-current=page] { background: var(--navy); color: #fff; }
+  #toast { position: fixed; left: 14px; right: 14px; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 6; max-width: 532px; margin: auto; display: flex; align-items: center; background: var(--ink); color: #fff; font-weight: 700; padding: 4px 4px 4px 16px; min-height: 56px; }
+  #toast span { flex: 1; }
+  #toast button { border: 0; background: none; color: #ffd98a; font-weight: 800; min-width: 72px; min-height: 48px; }
+  #sheet { position: fixed; inset: 0; z-index: 8; background: rgba(10, 32, 56, .6); display: flex; align-items: flex-end; justify-content: center; }
+  #sheet form { background: #fff; width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); }
+  #sheet h3 { margin: 0 0 8px; font-size: 22px; }
+  label { display: block; margin: 12px 0 0; font-size: 17px; font-weight: 600; color: var(--soft); }
+  input { display: block; width: 100%; min-width: 0; min-height: 54px; margin-top: 4px; padding: 8px 12px; background: #fff; border: 2px solid var(--line); font-size: 22px; font-weight: 700; color: var(--ink); -webkit-appearance: none; appearance: none; }
+  .btns { display: flex; gap: 10px; margin-top: 20px; }
+  .btns .plain { margin: 0; }
+  .err { color: var(--warn); font-weight: 700; margin: 10px 0 0; }
+  .note { font-size: 17px; color: var(--soft); margin: 8px 0 14px; }
+  .check { background: #fff6df; border-left: 8px solid #d99100; padding: 14px; margin: 0 0 14px; color: #4d3500; }
+  .check b { display: block; font-size: 20px; }
+  .row { background: #fff; border: 1px solid var(--line); border-left: 8px solid var(--c); padding: 10px 12px 12px; margin-bottom: 10px; }
+  .row .g { display: grid; grid-template-columns: 1.3fr .8fr .8fr; gap: 8px; }
+  .row label { margin-top: 0; font-size: 15px; }
+  .row input { font-size: 19px; padding: 8px; min-height: 50px; }
+  .row .top { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 8px; }
+  .row .top label { flex: 1; }
+  .row .top button { border: 0; background: none; min-height: 50px; color: var(--warn); text-decoration: underline; }
+  .seg { display: flex; margin-bottom: 12px; }
+  .seg button { flex: 1; min-height: 52px; border: 2px solid var(--navy); background: #fff; color: var(--navy); font-weight: 700; }
+  .seg button + button { border-left: 0; }
+  .seg button[aria-pressed=true] { background: var(--navy); color: #fff; }
+  #pic { display: block; width: 100%; border: 1px solid var(--line); margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<header><div class="day"><button id="prev" aria-label="前一天">‹</button><div id="dateText"></div><button id="next" aria-label="後一天">›</button></div></header>
+<main id="main"></main>
+<nav id="nav">
+  <button data-tab="today">每日紀錄</button><button data-tab="report">給醫生看</button><button data-tab="set">設定</button>
+</nav>
+<div id="toast" role="status" hidden><span></span><button type="button">復原</button></div>
+<div id="sheet" role="dialog" aria-modal="true" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'shenhu-v1';
+  var DEFAULT = [
+    { id: 'a1', name: '睦體康', dose: 2, unit: '顆', time: '07:00' },
+    { id: 'b1', name: 'FK 506', dose: 5, unit: 'mg', time: '09:00' },
+    { id: 'a2', name: '睦體康', dose: 2, unit: '顆', time: '15:30' },
+    { id: 'b2', name: 'FK 506', dose: 5, unit: 'mg', time: '15:30' },
+    { id: 'b3', name: 'FK 506', dose: 5, unit: 'mg', time: '22:00' }
+  ];
+  var $ = function (id) { return document.getElementById(id); };
+  var main = $('main');
+  var S = null, tab = 'today', day = '', span = 7, draft = null;
+
+  /* ---------- 日期、存檔 ---------- */
+  function two(n) { return ('0' + n).slice(-2); }
+  function iso(d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
+  function today() { return iso(new Date()); }
+  function now() { var d = new Date(); return two(d.getHours()) + ':' + two(d.getMinutes()); }
+  function shift(s, n) { var p = s.split('-'); return iso(new Date(+p[0], p[1] - 1, +p[2] + n)); }
+  function nice(s) { var p = s.split('-'); return (+p[1]) + '/' + (+p[2]) + '（' + '日一二三四五六'.charAt(new Date(+p[0], p[1] - 1, +p[2]).getDay()) + '）'; }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function load() {
+    var raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) {}
+    if (raw) { try { S = JSON.parse(raw); } catch (e) { try { localStorage.setItem(KEY + '-damaged', raw); } catch (x) {} } }
+    if (!S) S = { plans: [], log: [], cup: 450, pee: [150, 200] };
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+    catch (e) { alert('存不進去，手機空間可能滿了，或是瀏覽器開了無痕模式。'); return false; }
+  }
+  function planOf(d) { // 那一天適用的用藥時間；改過用藥，以前的紀錄不會跟著變
+    var r = null;
+    S.plans.forEach(function (p) { if (p.from <= d) r = p; });
+    return r ? r.items : [];
+  }
+  function sorted(items) { return items.slice().sort(function (a, b) { return a.time < b.time ? -1 : a.time > b.time ? 1 : 0; }); }
+  function of(d, k) { return S.log.filter(function (e) { return e.d === d && (!k || e.k === k); }); }
+  function sum(l) { return l.reduce(function (a, e) { return a + e.v; }, 0); }
+  function last(l) { return l.slice().sort(function (a, b) { return a.t < b.t ? -1 : a.t > b.t ? 1 : 0; })[l.length - 1]; }
+  function color(name) { return /FK/i.test(name) ? 'var(--fk)' : 'var(--my)'; }
+  function doseText(m) { return m.dose + ' ' + m.unit; }
+
+  /* ---------- 小零件 ---------- */
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function btn(cls, text, fn) { var b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; }
+  function head(text, side) { var h = el('h2', '', text); if (side) h.appendChild(el('span', '', side)); main.appendChild(h); }
+  var tt = 0;
+  function toast(text, undo) {
+    var t = $('toast');
+    t.firstChild.textContent = text; t.lastChild.hidden = !undo;
+    t.lastChild.onclick = function () { t.hidden = true; undo(); };
+    t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 6000);
+  }
+  function add(e, text) {
+    e.id = uid(); e.d = e.d || day; e.t = e.t || now();
+    S.log.push(e);
+    if (!save()) { S.log.pop(); return; }
+    draw();
+    toast(text, function () { remove(e.id); });
+  }
+  function remove(id) { S.log = S.log.filter(function (e) { return e.id !== id; }); save(); draw(); }
+
+  /* 填數字的視窗。fields：[key, 標題, 最小, 最大, 可空白] */
+  function ask(title, fields, done, withTime) {
+    var sh = $('sheet'), f = el('form'), inputs = {};
+    sh.textContent = ''; f.noValidate = true;
+    f.appendChild(el('h3', '', title));
+    fields.forEach(function (x) {
+      var l = el('label', '', x[1]), i = el('input');
+      i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off';
+      l.appendChild(i); f.appendChild(l); inputs[x[0]] = i;
+    });
+    var ti = null;
+    if (withTime !== false) {
+      var tl = el('label', '', '時間'); ti = el('input'); ti.type = 'time'; ti.value = typeof withTime === 'string' ? withTime : now();
+      tl.appendChild(ti); f.appendChild(tl);
+    }
+    var er = el('p', 'err'); er.hidden = true; er.setAttribute('role', 'alert'); f.appendChild(er);
+    var b = el('div', 'btns'), ok = el('button', 'plain main', '記下來'); ok.type = 'submit';
+    b.appendChild(btn('plain', '取消', close)); b.appendChild(ok); f.appendChild(b);
+    function close() { sh.hidden = true; }
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var out = {};
+      for (var k = 0; k < fields.length; k++) {
+        var x = fields[k], raw = inputs[x[0]].value.trim().replace(/[０-９．]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); });
+        if (!raw && x[4]) continue;
+        var n = Number(raw);
+        if (!raw || !isFinite(n) || n < x[2] || n > x[3]) {
+          er.textContent = x[1] + '請填 ' + x[2] + ' 到 ' + x[3] + ' 之間的數字'; er.hidden = false; inputs[x[0]].focus(); return;
+        }
+        out[x[0]] = n;
+      }
+      if (ti && !ti.value) { er.textContent = '請選時間'; er.hidden = false; return; }
+      if (ti) out.t = ti.value;
+      close(); done(out);
+    };
+    sh.onclick = function (e) { if (e.target === sh) close(); };
+    sh.appendChild(f); sh.hidden = false;
+    if (fields.length) inputs[fields[0][0]].focus();
+  }
+  function amount(k, name, v) { // 今天直接記；補記以前的日子要選時間
+    var word = name + (v ? ' ' + v + ' cc' : '');
+    if (v && day === today()) { add({ k: k, v: v }, '已記錄：' + word); return; }
+    ask(word + (day === today() ? '' : '・' + nice(day)), v ? [] : [['v', '幾 cc', 1, 3000]], function (o) {
+      var n = v || o.v; add({ k: k, v: n, t: o.t }, '已記錄：' + name + ' ' + n + ' cc');
+    });
+  }
+
+  /* ---------- 每日紀錄 ---------- */
+  function takenOf(d) { var m = {}; of(d, 'med').forEach(function (e) { m[e.slot] = e; }); return m; }
+  function drawToday() {
+    var items = sorted(planOf(day)), got = takenOf(day), isToday = day === today(), t = now();
+    var n = items.filter(function (m) { return got[m.id]; }).length;
+    head('吃藥', items.length ? '已吃 ' + n + ' / ' + items.length + ' 次' : '');
+    if (!items.length) main.appendChild(el('p', 'log empty', '這一天還沒開始使用，沒有用藥資料。'));
+    var nextUp = false;
+    items.forEach(function (m) {
+      var e = got[m.id], past = isToday ? m.time <= t : true;
+      var c = el('div', 'med' + (e ? ' done' : '')), w = el('div', 'what', m.name), s = el('small', '', doseText(m));
+      if (!e && past) { s.appendChild(document.createTextNode('・')); s.appendChild(el('em', '', isToday ? '時間到了' : '沒有紀錄')); }
+      if (!e && isToday && !nextUp) { c.className += ' due'; nextUp = true; }
+      c.style.setProperty('--c', color(m.name));
+      w.appendChild(s); c.appendChild(el('div', 'when', m.time)); c.appendChild(w);
+      var b = btn('', e ? '✓ ' + e.t : '吃了', function () {
+        if (e) { if (confirm('要取消「' + m.name + ' ' + m.time + '」已吃的紀錄嗎？')) remove(e.id); return; }
+        var rec = { k: 'med', slot: m.id, name: m.name, dose: m.dose, unit: m.unit, plan: m.time };
+        var text = '已記錄：' + m.name + ' ' + doseText(m);
+        if (isToday) { add(rec, text); return; }
+        ask('補記 ' + nice(day) + ' ' + m.name, [], function (o) { rec.t = o.t; add(rec, text); }, m.time);
+      });
+      b.setAttribute('aria-label', m.time + ' ' + m.name + ' ' + (e ? '已吃，按一下可取消' : '吃了'));
+      c.appendChild(b); main.appendChild(c);
+    });
+
+    head('喝水和尿量');
+    var P = of(day, 'water'), U = of(day, 'urine'), pair = el('div', 'pair');
+    function col(k, name, list, times, amounts, c) {
+      var box = el('div'), tot = el('div', 'total'), b = el('b', '', String(sum(list))), q = el('div', 'quick');
+      box.style.setProperty('--c', c);
+      b.appendChild(el('i', '', 'cc'));
+      tot.appendChild(el('span', '', name)); tot.appendChild(b); tot.appendChild(el('span', '', list.length + ' ' + times)); box.appendChild(tot);
+      amounts.forEach(function (v) { q.appendChild(btn('', (k === 'water' ? '喝完 ' : '尿 ') + v, function () { amount(k, k === 'water' ? '喝水' : '尿量', v); })); });
+      q.appendChild(btn('alt', '其他 cc', function () { amount(k, k === 'water' ? '喝水' : '尿量', 0); }));
+      box.appendChild(q); pair.appendChild(box);
+    }
+    col('water', '喝水', P, '次', [S.cup], 'var(--water)');
+    col('urine', '尿量', U, '次', S.pee, 'var(--urine)');
+    main.appendChild(pair);
+
+    head('體重和血壓');
+    var mp = el('div', 'pair meas'), w = last(of(day, 'wt')), bp = last(of(day, 'bp'));
+    function meas(name, val, sub, fn) { var b = btn('', '', fn); b.appendChild(el('span', '', name)); b.appendChild(el('b', '', val)); b.appendChild(el('span', '', sub)); mp.appendChild(b); }
+    meas('體重', w ? w.v + ' kg' : '按這裡填', w ? w.t : '', function () {
+      ask('體重', [['v', '體重（公斤）', 20, 250]], function (o) { add({ k: 'wt', v: o.v, t: o.t }, '已記錄：體重 ' + o.v + ' kg'); });
+    });
+    meas('血壓', bp ? bp.v + '/' + bp.lo : '按這裡填', bp ? bp.t + (bp.hr ? '・心跳 ' + bp.hr : '') : '', function () {
+      ask('血壓', [['v', '收縮壓（高的）', 50, 280], ['lo', '舒張壓（低的）', 20, 180], ['hr', '心跳（可不填）', 25, 230, true]], function (o) {
+        add({ k: 'bp', v: o.v, lo: o.lo, hr: o.hr || 0, t: o.t }, '已記錄：血壓 ' + o.v + '/' + o.lo);
+      });
+    });
+    main.appendChild(mp);
+
+    head(isToday ? '今天的明細' : '這一天的明細');
+    var L = of(day).sort(function (a, b) { return a.t < b.t ? 1 : -1; }), box = el('div', 'log');
+    if (!L.length) box.appendChild(el('p', 'empty', '還沒有紀錄。吃藥、喝水、上完廁所，按一下上面的按鈕就會出現在這裡。'));
+    L.forEach(function (e) {
+      var r = el('div'), txt = e.k === 'med' ? e.name + ' ' + e.dose + ' ' + e.unit : e.k === 'water' ? '喝水 ' + e.v + ' cc' : e.k === 'urine' ? '尿量 ' + e.v + ' cc' :
+        e.k === 'wt' ? '體重 ' + e.v + ' kg' : '血壓 ' + e.v + '/' + e.lo + (e.hr ? '，心跳 ' + e.hr : '');
+      r.appendChild(el('time', '', e.t)); r.appendChild(el('span', '', txt));
+      var b = btn('', '刪除', function () { if (confirm('刪除「' + e.t + ' ' + txt + '」？')) remove(e.id); });
+      b.setAttribute('aria-label', '刪除 ' + e.t + ' ' + txt); r.appendChild(b); box.appendChild(r);
+    });
+    main.appendChild(box);
+  }
+
+  /* ---------- 給醫生看 ---------- */
+  function summary(n) {
+    var out = [];
+    for (var i = n - 1; i >= 0; i--) {
+      var d = shift(today(), -i), items = sorted(planOf(d)), got = takenOf(d), t = now();
+      var due = items.filter(function (m) { return got[m.id] || d < today() || m.time <= t; });
+      var w = last(of(d, 'wt')), U = of(d, 'urine'), P = of(d, 'water');
+      out.push({ d: d, any: of(d).length > 0, wt: w ? w.v : null,
+        bp: of(d, 'bp').sort(function (a, b) { return a.t < b.t ? -1 : 1; }).map(function (b) { return b.v + '/' + b.lo; }),
+        pee: U.length ? sum(U) : null, peeN: U.length, water: P.length ? sum(P) : null,
+        due: due.length, took: due.filter(function (m) { return got[m.id]; }).length,
+        miss: due.filter(function (m) { return !got[m.id]; }).map(function (m) { return m.time + ' ' + m.name; }) });
+    }
+    return out;
+  }
+  function avg(rows, k) { var v = rows.filter(function (r) { return r[k] != null && r.d < today(); }); return v.length ? Math.round(v.reduce(function (a, r) { return a + r[k]; }, 0) / v.length) : null; }
+  function medLine() {
+    var g = {}, order = [];
+    sorted(planOf(today())).forEach(function (m) { var k = m.name + ' ' + doseText(m); if (!g[k]) { g[k] = []; order.push(k); } g[k].push(m.time); });
+    return order.map(function (k) { return k + '：' + g[k].join('、'); });
+  }
+  function paint(rows) { // 直接畫成一張圖，傳 LINE 給醫生
+    var W = 1080, meds = medLine(), miss = [], rh = 78, y;
+    rows.forEach(function (r) { r.h = Math.max(1, r.bp.length) * 38 + 40; if (r.miss.length) miss.push(nice(r.d) + ' ' + r.miss.join('、')); });
+    var c = document.createElement('canvas'), x = c.getContext('2d'), F = '-apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    function font(s, b) { x.font = (b ? '700 ' : '400 ') + s + 'px ' + F; }
+    function wrap(text, max) { var o = [], l = ''; text.split('').forEach(function (ch) { if (x.measureText(l + ch).width > max) { o.push(l); l = ''; } l += ch; }); o.push(l); return o; }
+    font(28); var ml = []; miss.forEach(function (m) { ml = ml.concat(wrap(m, W - 96)); });
+    var H = 150 + 50 + meds.length * 44 + 30 + 66 + rows.reduce(function (a, r) { return a + r.h; }, 0) + rh + 40 + (ml.length ? 56 + ml.length * 40 : 48) + 40;
+    c.width = W; c.height = H;
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#123a63'; x.fillRect(0, 0, W, 130);
+    x.fillStyle = '#fff'; x.textBaseline = 'middle'; font(46, 1); x.fillText('腎臟移植後 居家紀錄', 48, 50);
+    font(30); x.fillText(nice(rows[0].d) + ' 到 ' + nice(rows[rows.length - 1].d), 48, 100);
+    y = 168; x.fillStyle = '#12304f'; font(30, 1); x.fillText('目前用藥（自行填寫）', 48, y); y += 46; font(30);
+    meds.forEach(function (m) { x.fillText(m, 48, y); y += 44; });
+    y += 14;
+    var cols = [[48, '日期'], [250, '體重 kg'], [410, '血壓'], [600, '尿量 cc'], [790, '喝水 cc'], [945, '吃藥']];
+    x.fillStyle = '#dfeaf3'; x.fillRect(0, y, W, 66); x.fillStyle = '#123a63'; font(28, 1);
+    cols.forEach(function (k) { x.fillText(k[1], k[0], y + 33); }); y += 66;
+    rows.forEach(function (r, i) {
+      if (i % 2) { x.fillStyle = '#f5f8fb'; x.fillRect(0, y, W, r.h); }
+      var m = y + r.h / 2; x.fillStyle = '#12304f'; font(32, 1); x.fillText(nice(r.d), 48, m); font(32);
+      x.fillText(r.wt == null ? '—' : String(r.wt), 250, m);
+      if (!r.bp.length) x.fillText('—', 410, m);
+      r.bp.forEach(function (b, j) { x.fillText(b, 410, m + (j - (r.bp.length - 1) / 2) * 38); });
+      x.fillText(r.pee == null ? '—' : String(r.pee), 600, m);
+      if (r.peeN) { var pw = x.measureText(String(r.pee)).width; font(24); x.fillStyle = '#55697f'; x.fillText(r.peeN + ' 次', 600 + pw + 12, m + 2); x.fillStyle = '#12304f'; font(32); }
+      x.fillText(r.water == null ? '—' : String(r.water), 790, m);
+      if (r.due && r.took < r.due) { x.fillStyle = '#a83a1f'; font(32, 1); }
+      x.fillText(r.due ? r.took + '/' + r.due : '—', 945, m); y += r.h;
+    });
+    x.fillStyle = '#123a63'; x.fillRect(0, y, W, 3);
+    var a = y + rh / 2; x.fillStyle = '#12304f'; font(30, 1); x.fillText('日平均（不含今天）', 48, a);
+    x.fillText(String(avg(rows, 'pee') == null ? '—' : avg(rows, 'pee')), 600, a); x.fillText(String(avg(rows, 'water') == null ? '—' : avg(rows, 'water')), 790, a);
+    y += rh + 40; x.fillStyle = '#a83a1f'; font(28, 1);
+    if (ml.length) { x.fillText('沒有按「吃了」的藥（可能漏吃或忘了按）', 48, y); y += 48; font(28); x.fillStyle = '#12304f'; ml.forEach(function (l) { x.fillText(l, 48, y); y += 40; }); }
+    else { x.fillStyle = '#22704c'; x.fillText(rows.some(function (r) { return r.due; }) ? '這段期間到時間的藥都有記錄' : '這段期間沒有用藥紀錄', 48, y); }
+    return c;
+  }
+  function textOf(rows) {
+    return ['腎臟移植後居家紀錄 ' + nice(rows[0].d) + ' 到 ' + nice(rows[rows.length - 1].d)].concat(medLine(), rows.filter(function (r) { return r.any; }).map(function (r) {
+      return nice(r.d) + ' 體重 ' + (r.wt == null ? '—' : r.wt) + '｜血壓 ' + (r.bp.join('、') || '—') + '｜尿量 ' + (r.pee == null ? '—' : r.pee + '（' + r.peeN + ' 次）') +
+        '｜喝水 ' + (r.water == null ? '—' : r.water) + '｜吃藥 ' + r.took + '/' + r.due + (r.miss.length ? '，沒記錄：' + r.miss.join('、') : '');
+    })).join('\n');
+  }
+  function give(blob, name) { // 有分享功能就用分享，沒有就下載
+    var f = null; try { f = new File([blob], name, { type: blob.type }); } catch (e) {}
+    function down() { var a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); }
+    if (f && navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(function (e) { if (e.name !== 'AbortError') down(); });
+    else down();
+  }
+  function drawReport() {
+    head('給醫生看的紀錄');
+    var seg = el('div', 'seg');
+    [7, 14, 30].forEach(function (n) { var b = btn('', '最近 ' + n + ' 天', function () { span = n; draw(); }); b.setAttribute('aria-pressed', String(span === n)); seg.appendChild(b); });
+    main.appendChild(seg);
+    var rows = summary(span), c = paint(rows), img = el('img'), blob = null;
+    img.id = 'pic'; img.alt = textOf(rows); img.src = c.toDataURL('image/png'); main.appendChild(img);
+    c.toBlob(function (b) { blob = b; }, 'image/png'); // 先準備好，按分享才不會被手機擋下
+    main.appendChild(btn('plain main', '把這張圖傳給醫生', function () { if (blob) give(blob, '居家紀錄 ' + today() + '.png'); }));
+    main.appendChild(btn('plain', '複製成文字', function () {
+      if (!navigator.clipboard) { toast('這支手機不能複製，請改用圖片'); return; }
+      navigator.clipboard.writeText(textOf(rows)).then(function () { toast('已複製，可以貼到 LINE'); }, function () { toast('複製失敗，請改用圖片'); });
+    }));
+  }
+
+  /* ---------- 設定 ---------- */
+  function editor(first) {
+    if (!draft) draft = JSON.parse(JSON.stringify(first ? DEFAULT : planOf(today())));
+    draft.forEach(function (m, i) {
+      var r = el('div', 'row'), top = el('div', 'top'), g = el('div', 'g'); r.style.setProperty('--c', color(m.name));
+      function f(box, label, key, type) {
+        var l = el('label', '', label), inp = el('input'); inp.type = type || 'text'; inp.value = m[key]; if (key === 'dose') inp.inputMode = 'decimal';
+        inp.oninput = function () { m[key] = inp.value; }; l.appendChild(inp); box.appendChild(l);
+      }
+      f(top, '藥名', 'name'); top.appendChild(btn('', '移除', function () { if (confirm('移除 ' + m.time + ' 的 ' + m.name + '？')) { draft.splice(i, 1); draw(true); } }));
+      f(g, '時間', 'time', 'time'); f(g, '每次', 'dose'); f(g, '單位', 'unit'); r.appendChild(top); r.appendChild(g); main.appendChild(r);
+    });
+    main.appendChild(btn('plain', '加一個吃藥時間', function () { draft.push({ id: uid(), name: '', dose: '', unit: '顆', time: '08:00' }); draw(true); }));
+    var er = el('p', 'err'); er.hidden = true; er.setAttribute('role', 'alert');
+    var ok = btn('plain main', first ? '我對過藥袋了，開始使用' : '我對過藥袋了，儲存', function () {
+      var bad = draft.filter(function (m) { return !String(m.name).trim() || !(Number(m.dose) > 0) || !String(m.unit).trim() || !m.time; }).length;
+      if (bad || !draft.length) { er.textContent = '每一格都要填，每次的量要大於 0。'; er.hidden = false; return; }
+      draft.forEach(function (m) { m.dose = Number(m.dose); m.name = m.name.trim(); m.unit = m.unit.trim(); });
+      S.plans = S.plans.filter(function (p) { return p.from !== today(); }); S.plans.push({ from: today(), items: draft }); draft = null;
+      if (save()) { tab = first ? 'today' : 'set'; draw(); toast(first ? '設定好了' : '已儲存。鬧鐘和行事曆要自己跟著改'); }
+    });
+    main.appendChild(er); main.appendChild(ok);
+  }
+  function drawFirst() {
+    head('先對一次藥袋');
+    var c = el('div', 'check'); c.appendChild(el('b', '', '這是照你說的內容填的'));
+    c.appendChild(document.createTextNode('請拿最新的藥袋，核對每一個時間、每次的量和單位。和藥袋不一樣，或不確定，先問移植團隊或藥師。')); main.appendChild(c);
+    editor(true);
+  }
+  function ics() {
+    var g = {}, n = today().replace(/-/g, ''), out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//shenhu//zh-Hant', 'CALSCALE:GREGORIAN'];
+    sorted(planOf(today())).forEach(function (m) { (g[m.time] = g[m.time] || []).push(m.name + ' ' + doseText(m)); });
+    Object.keys(g).forEach(function (t) {
+      var h = t.replace(':', ''), text = '吃藥：' + g[t].join('、');
+      out.push('BEGIN:VEVENT', 'UID:shenhu-' + h + '@local', 'DTSTAMP:' + n + 'T000000Z', 'DTSTART:' + n + 'T' + h + '00', 'DURATION:PT5M', 'RRULE:FREQ=DAILY', 'SUMMARY:' + text,
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + text, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
+    });
+    out.push('END:VCALENDAR'); return out.join('\r\n') + '\r\n';
+  }
+  function drawSet() {
+    head('吃藥提醒');
+    var times = {}; planOf(today()).forEach(function (m) { times[m.time] = 1; });
+    main.appendChild(el('p', 'note', 'App 關掉時不會響。請在手機內建的「時鐘」設每天的鬧鐘：' + Object.keys(times).sort().join('、') + '。也可以另外加到行事曆，時間到會跳通知。'));
+    main.appendChild(btn('plain', '加到手機行事曆', function () { give(new Blob([ics()], { type: 'text/calendar' }), '吃藥提醒.ics'); }));
+    head('用藥時間');
+    main.appendChild(el('p', 'note', '醫生改藥時在這裡改。從今天開始算，以前的紀錄不會變。'));
+    editor(false);
+    head('按一下記多少');
+    var r = el('div', 'pair');
+    [['一瓶水 cc', function () { return S.cup; }, function (v) { S.cup = v; }], ['尿量按鈕一 cc', function () { return S.pee[0]; }, function (v) { S.pee[0] = v; }], ['尿量按鈕二 cc', function () { return S.pee[1]; }, function (v) { S.pee[1] = v; }]].forEach(function (k) {
+      var l = el('label', '', k[0]), i = el('input'); i.inputMode = 'numeric'; i.value = k[1]();
+      i.onchange = function () { var v = Number(i.value); if (v >= 1 && v <= 3000) { k[2](v); if (save()) toast('已改成 ' + v + ' cc'); } else { i.value = k[1](); toast('請填 1 到 3000 之間的數字'); } };
+      l.appendChild(i); r.appendChild(l);
+    });
+    main.appendChild(r);
+    head('備份');
+    main.appendChild(el('p', 'note', '紀錄只存在這支手機裡。換手機或刪掉 App 之前，先存一份備份；建議每次看診前存一次。'));
+    main.appendChild(btn('plain', '存一份備份', function () { give(new Blob([JSON.stringify(S)], { type: 'application/json' }), '腎護日記備份 ' + today() + '.json'); }));
+    var file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
+    file.onchange = function () {
+      var rd = new FileReader();
+      rd.onload = function () {
+        var o = null; try { o = JSON.parse(rd.result); } catch (e) {}
+        if (!o || !Array.isArray(o.log) || !Array.isArray(o.plans) || !Array.isArray(o.pee) || !(o.cup > 0)) { toast('這不是腎護日記的備份檔'); return; }
+        if (!confirm('備份裡有 ' + o.log.length + ' 筆紀錄，會取代手機裡現在的 ' + S.log.length + ' 筆。要還原嗎？')) return;
+        S = o; draft = null; save(); draw(); toast('已還原');
+      };
+      if (file.files[0]) rd.readAsText(file.files[0]); file.value = '';
+    };
+    main.appendChild(file); main.appendChild(btn('plain', '從備份還原', function () { file.click(); }));
+  }
+
+  /* ---------- 畫面 ---------- */
+  function draw(keep) {
+    if (!keep) draft = null;
+    var y = window.scrollY, first = !S.plans.length;
+    main.textContent = ''; $('nav').hidden = first;
+    var on = tab === 'today' && !first, dt = $('dateText'); $('prev').style.visibility = $('next').style.visibility = on ? '' : 'hidden';
+    $('next').disabled = day >= today(); dt.textContent = on ? nice(day) : '腎護日記';
+    if (on) dt.appendChild(el('small', '', day === today() ? '今天' : '補記以前的紀錄'));
+    Array.prototype.forEach.call($('nav').children, function (b) { if (b.getAttribute('data-tab') === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    if (first) drawFirst(); else if (tab === 'today') drawToday(); else if (tab === 'report') drawReport(); else drawSet();
+    window.scrollTo(0, y);
+  }
+  Array.prototype.forEach.call($('nav').children, function (b) { b.onclick = function () { tab = b.getAttribute('data-tab'); if (tab === 'today') day = today(); draw(); window.scrollTo(0, 0); }; });
+  $('prev').onclick = function () { day = shift(day, -1); draw(); };
+  $('next').onclick = function () { if (day < today()) day = shift(day, 1); draw(); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('sheet').hidden = true; });
+  load(); day = today(); draw();
+  var seen = today();
+  function tick() { // 過了午夜換到新的一天；每分鐘更新「時間到了」
+    var follow = day === seen; if (today() !== seen) { seen = today(); if (follow) day = seen; }
+    if (S.plans.length && tab === 'today' && $('sheet').hidden) draw();
+  }
+  setInterval(tick, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+  if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function () {});
+})();
+</script>
+</body>
+</html>
