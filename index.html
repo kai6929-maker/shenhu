@@ -89,6 +89,17 @@
   .seg button { flex: 1; min-height: 52px; border: 2px solid var(--navy); background: #fff; color: var(--navy); font-weight: 700; }
   .seg button + button { border-left: 0; }
   .seg button[aria-pressed=true] { background: var(--navy); color: #fff; }
+  .home { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .home button { min-width: 0; min-height: 148px; padding: 14px; text-align: left; border: 0; background: var(--c); color: #fff; display: flex; flex-direction: column; justify-content: space-between; }
+  .home .wide { grid-column: 1 / -1; }
+  .home strong { font-size: 30px; line-height: 1.2; }
+  .home b { font-size: 23px; line-height: 1.3; }
+  .home span { font-size: 17px; line-height: 1.35; }
+  .home .warn { background: #fff; color: var(--warn); font-weight: 700; padding: 4px 8px; margin-top: 6px; }
+  .big .total b { font-size: 44px; }
+  .big .quick button { min-height: 76px; font-size: 24px; }
+  .big.meas button { width: 100%; }
+  .back { margin-top: 20px; }
   #pic { display: block; width: 100%; border: 1px solid var(--line); margin-bottom: 12px; }
 </style>
 </head>
@@ -96,7 +107,7 @@
 <header><div class="day"><button id="prev" aria-label="前一天">‹</button><div id="dateText"></div><button id="next" aria-label="後一天">›</button></div></header>
 <main id="main"></main>
 <nav id="nav">
-  <button data-tab="med">吃藥</button><button data-tab="flow">喝水<br>尿量</button><button data-tab="body">體重<br>血壓</button><button data-tab="report">給醫生</button><button data-tab="set">設定</button>
+  <button data-tab="home">主畫面</button><button data-tab="report">給醫生</button><button data-tab="set">設定</button>
 </nav>
 <div id="toast" role="status" hidden><span></span><button type="button">復原</button></div>
 <div id="sheet" role="dialog" aria-modal="true" hidden></div>
@@ -114,7 +125,7 @@
   ];
   var $ = function (id) { return document.getElementById(id); };
   var main = $('main');
-  var S = null, tab = 'med', day = '', span = 7, draft = null;
+  var S = null, tab = 'home', day = '', span = 7, draft = null;
 
   /* ---------- 日期、存檔 ---------- */
   function two(n) { return ('0' + n).slice(-2); }
@@ -265,6 +276,26 @@
 
   /* ---------- 每日紀錄 ---------- */
   function takenOf(d) { var m = {}; of(d, 'med').forEach(function (e) { m[e.slot] = e; }); return m; }
+  function open(t) { // 今天還沒量，點進去就直接跳出填數字的視窗
+    tab = t; draw(); window.scrollTo(0, 0);
+    if ((t === 'wt' || t === 'bp') && day === today() && !of(day, t).length) main.querySelector('.meas button').click();
+  }
+  function drawHome() {
+    var items = sorted(planOf(day)), got = takenOf(day), left = items.filter(function (m) { return !got[m.id]; }), t = now(), isToday = day === today();
+    var late = left.filter(function (m) { return !isToday || m.time <= t; }), w = last(of(day, 'wt')), b = last(of(day, 'bp')), P = of(day, 'water'), U = of(day, 'urine');
+    var box = el('div', 'home');
+    function tile(k, name, val, sub, c, warn) {
+      var x = btn(k === 'med' ? 'wide' : '', '', function () { open(k); });
+      x.style.setProperty('--c', c); x.appendChild(el('strong', '', name)); x.appendChild(el('b', '', val)); x.appendChild(el('span', warn ? 'warn' : '', sub)); box.appendChild(x);
+    }
+    tile('med', '吃藥', items.length ? '已吃 ' + (items.length - left.length) + ' / ' + items.length + ' 次' : '沒有用藥資料',
+      late.length ? (isToday ? '還沒按：' : '沒有紀錄：') + late.map(function (m) { return m.time + ' ' + m.name; }).join('、') : left.length ? '下一次 ' + left[0].time + ' ' + left[0].name : items.length ? '都吃完了' : '', 'var(--fk)', late.length);
+    tile('water', '喝水', sum(P) + ' cc', P.length + ' 次', 'var(--water)');
+    tile('urine', '尿尿', sum(U) + ' cc', U.length + ' 次', 'var(--urine)');
+    tile('wt', '體重', w ? w.v + ' kg' : '還沒量', w ? w.t : '點一下填', 'var(--my)');
+    tile('bp', '血壓', b ? b.v + '/' + b.lo : '還沒量', b ? b.t : '點一下填', 'var(--navy)');
+    main.appendChild(box);
+  }
   function drawToday() {
     var items = sorted(planOf(day)), got = takenOf(day), isToday = day === today(), t = now();
     var n = items.filter(function (m) { return got[m.id]; }).length;
@@ -291,9 +322,9 @@
     });
 
     }
-    if (tab === 'flow') {
-    head('喝水和尿量');
-    var P = of(day, 'water'), U = of(day, 'urine'), pair = el('div', 'pair');
+    if (tab === 'water' || tab === 'urine') {
+    head(tab === 'water' ? '喝水' : '尿尿');
+    var P = of(day, 'water'), U = of(day, 'urine'), pair = el('div', 'big');
     function col(k, name, list, times, amounts, c) {
       var box = el('div'), tot = el('div', 'total'), b = el('b', '', String(sum(list))), q = el('div', 'quick');
       box.style.setProperty('--c', c);
@@ -303,19 +334,19 @@
       q.appendChild(btn('alt', '其他 cc', function () { amount(k, k === 'water' ? '喝水' : '尿量', 0); }));
       box.appendChild(q); pair.appendChild(box);
     }
-    col('water', '喝水', P, '次', [S.cup], 'var(--water)');
-    col('urine', '尿量', U, '次', S.pee, 'var(--urine)');
+    if (tab === 'water') col('water', '今天喝了', P, '次', [S.cup], 'var(--water)');
+    else col('urine', '今天尿量', U, '次', S.pee, 'var(--urine)');
     main.appendChild(pair);
 
     }
-    if (tab === 'body') {
-    head('體重和血壓');
-    var mp = el('div', 'pair meas'), w = last(of(day, 'wt')), bp = last(of(day, 'bp'));
+    if (tab === 'wt' || tab === 'bp') {
+    head(tab === 'wt' ? '體重' : '血壓');
+    var mp = el('div', 'big meas'), w = last(of(day, 'wt')), bp = last(of(day, 'bp'));
     function meas(name, val, sub, fn) { var b = btn('', '', fn); b.appendChild(el('span', '', name)); b.appendChild(el('b', '', val)); b.appendChild(el('span', '', sub)); mp.appendChild(b); }
-    meas('體重', w ? w.v + ' kg' : '按這裡填', w ? w.t : '', function () {
+    if (tab === 'wt') meas('體重', w ? w.v + ' kg' : '按這裡填', w ? w.t : '', function () {
       ask('體重', [['v', '體重（公斤）', 20, 250]], function (o) { add({ k: 'wt', v: o.v, t: o.t }, '已記錄：體重 ' + o.v + ' kg'); });
     });
-    meas('血壓', bp ? bp.v + '/' + bp.lo : '按這裡填', bp ? bp.t + (bp.hr ? '・心跳 ' + bp.hr : '') : '', function () {
+    else meas('血壓', bp ? bp.v + '/' + bp.lo : '按這裡填', bp ? bp.t + (bp.hr ? '・心跳 ' + bp.hr : '') : '', function () {
       ask('血壓', [['v', '收縮壓（高的）', 50, 280], ['lo', '舒張壓（低的）', 20, 180], ['hr', '心跳（可不填）', 25, 230, true]], function (o) {
         add({ k: 'bp', v: o.v, lo: o.lo, hr: o.hr || 0, t: o.t }, '已記錄：血壓 ' + o.v + '/' + o.lo);
       });
@@ -324,7 +355,7 @@
     }
 
     head(isToday ? '今天的明細' : '這一天的明細');
-    var KIND = { med: ['med'], flow: ['water', 'urine'], body: ['wt', 'bp'] }[tab];
+    var KIND = [tab];
     var L = of(day).filter(function (e) { return KIND.indexOf(e.k) >= 0; }).sort(function (a, b) { return a.t < b.t ? 1 : -1; }), box = el('div', 'log');
     if (!L.length) box.appendChild(el('p', 'empty', '還沒有紀錄。按一下上面的按鈕，就會出現在這裡。'));
     L.forEach(function (e) {
@@ -497,7 +528,7 @@
   }
 
   /* ---------- 畫面 ---------- */
-  function isDay() { return tab === 'med' || tab === 'flow' || tab === 'body'; }
+  function isDay() { return tab !== 'report' && tab !== 'set'; }
   function draw(keep) {
     if (!keep) draft = null;
     var y = window.scrollY;
@@ -505,11 +536,11 @@
     var on = isDay(), dt = $('dateText'); $('prev').style.visibility = $('next').style.visibility = on ? '' : 'hidden';
     $('next').disabled = day >= today(); dt.textContent = on ? nice(day) : '腎護日記';
     if (on) dt.appendChild(el('small', '', (day === today() ? '今天' : '補記以前的紀錄') + (C ? '・' + cloudText() : '')));
-    Array.prototype.forEach.call($('nav').children, function (b) { if (b.getAttribute('data-tab') === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-    if (isDay()) drawToday(); else if (tab === 'report') drawReport(); else drawSet();
+    Array.prototype.forEach.call($('nav').children, function (b) { if (b.getAttribute('data-tab') === (isDay() ? 'home' : tab)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    if (tab === 'home') drawHome(); else if (isDay()) { drawToday(); main.appendChild(btn('plain back', '‹ 回主畫面', function () { tab = 'home'; draw(); window.scrollTo(0, 0); })); } else if (tab === 'report') drawReport(); else drawSet();
     window.scrollTo(0, y);
   }
-  Array.prototype.forEach.call($('nav').children, function (b) { b.onclick = function () { tab = b.getAttribute('data-tab'); draw(); window.scrollTo(0, 0); }; });
+  Array.prototype.forEach.call($('nav').children, function (b) { b.onclick = function () { tab = b.getAttribute('data-tab'); if (tab === 'home') day = today(); draw(); window.scrollTo(0, 0); }; });
   $('prev').onclick = function () { day = shift(day, -1); draw(); };
   $('next').onclick = function () { if (day < today()) day = shift(day, 1); draw(); };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('sheet').hidden = true; });
