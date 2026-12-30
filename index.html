@@ -37,7 +37,7 @@
   .med .when { flex: none; width: 82px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; }
   .med .what { flex: 1; min-width: 0; align-self: center; padding: 10px 4px; font-size: 20px; font-weight: 800; color: var(--c); }
   .med .what small { display: block; font-size: 16px; font-weight: 600; color: var(--ink); }
-  .med .what em { font-style: normal; color: var(--warn); }
+  .med .what em { font-style: normal; white-space: nowrap; color: var(--warn); }
   .med button { flex: none; width: 104px; border: 0; background: var(--c); color: #fff; font-size: 20px; font-weight: 800; }
   .med.done button { background: var(--okbg); color: var(--ok); font-size: 17px; }
   .med.due { outline: 3px solid var(--c); }
@@ -129,6 +129,7 @@
     try { raw = localStorage.getItem(KEY); } catch (e) {}
     if (raw) { try { S = JSON.parse(raw); } catch (e) { try { localStorage.setItem(KEY + '-damaged', raw); } catch (x) {} } }
     if (!S) S = { plans: [], log: [], cup: 450, pee: [150, 200] };
+    if (!S.out) S.out = {};
     if (!S.plans.length) { // 第一次打開就能用
       S.plans.push({ from: today(), items: JSON.parse(JSON.stringify(DEFAULT)) });
       try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
@@ -140,6 +141,47 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
     catch (e) { alert('存不進去，手機空間可能滿了，或是瀏覽器開了無痕模式。'); return false; }
+  }
+  /* ---------- Google 雲端 ----------
+     S.out：還沒上傳的紀錄編號；S.dirty：設定改過還沒上傳。連接碼另外存，不會進備份檔。 */
+  var CK = 'shenhu-cloud', C = null, busy = false, again = false, trouble = '';
+  try { C = JSON.parse(localStorage.getItem(CK)); } catch (e) {}
+  function mark(id) { S.out[id] = uid(); }
+  function pending() { return Object.keys(S.out).length + (S.dirty ? 1 : 0); }
+  function parts(o) { return { plans: o.plans, cup: o.cup, pee: o.pee }; }
+  function cloudText() { return !C ? '' : trouble === 'key' ? '連接碼不對' : pending() ? '等待存到雲端' : '已存雲端'; }
+  function connect(code) {
+    var m = /^(https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec|http:\/\/127\.0\.0\.1:\d+\/exec)#(\w{20,})$/.exec(code.trim());
+    if (!m) return false;
+    load(); C = { url: m[1], key: m[2], cur: 0, fresh: true }; trouble = '';
+    try { localStorage.setItem(CK, JSON.stringify(C)); } catch (e) { return false; }
+    S.log.forEach(function (e) { mark(e.id); }); save(); sync(); return true;
+  }
+  function sync() {
+    if (!C) return;
+    if (busy) { again = true; return; }
+    busy = true; load();
+    var ids = Object.keys(S.out).slice(0, 400), sent = {}, dirty = S.dirty, by = {};
+    S.log.forEach(function (e) { by[e.id] = e; });
+    var body = { key: C.key, since: C.cur, set: dirty && !C.fresh ? parts(S) : null, ops: ids.map(function (id) { sent[id] = S.out[id]; return { id: id, e: by[id] || null }; }) };
+    var ab = new AbortController(), tm = setTimeout(function () { ab.abort(); }, 30000);
+    fetch(C.url, { method: 'POST', body: JSON.stringify(body), signal: ab.signal }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { trouble = j.err || 'server'; return; }
+      load(); trouble = '';
+      ids.forEach(function (id) { if (S.out[id] === sent[id]) delete S.out[id]; });
+      var got = {}; j.rows.forEach(function (x) { if (!S.out[x.id]) got[x.id] = x.e; });
+      S.log = S.log.filter(function (e) { return !(e.id in got); });
+      Object.keys(got).forEach(function (id) { if (got[id]) S.log.push(got[id]); });
+      if (body.set && S.dirty === dirty) delete S.dirty;
+      if (C.fresh) { if (j.set) delete S.dirty; else S.dirty = uid(); C.fresh = false; } // 雲端有設定就用雲端的，沒有就把這支手機的傳上去
+      if (j.set && !S.dirty) { S.plans = j.set.plans; S.cup = j.set.cup; S.pee = j.set.pee; }
+      if (save()) { C.cur = j.now; try { localStorage.setItem(CK, JSON.stringify(C)); } catch (e) {} }
+      if (pending()) again = true;
+    }).catch(function () { trouble = 'net'; }).then(function () {
+      clearTimeout(tm); busy = false;
+      if ($('sheet').hidden && !(tab === 'set' && document.activeElement && document.activeElement.tagName === 'INPUT')) draw(true);
+      if (again && !trouble) { again = false; sync(); } else again = false;
+    });
   }
   function planOf(d) { // 那一天適用的用藥時間；改過用藥，以前的紀錄不會跟著變
     var r = null;
@@ -165,13 +207,14 @@
     t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 6000);
   }
   function add(e, text) {
-    e.id = uid(); e.d = e.d || day; e.t = e.t || now();
-    S.log.push(e);
-    if (!save()) { S.log.pop(); return; }
-    draw();
+    load(); // 先讀最新的，才不會蓋掉另一個頁面存的紀錄
+    e.d = e.d || day; e.t = e.t || now(); e.id = e.k === 'med' ? 'm-' + e.d + '-' + e.slot : uid();
+    S.log = S.log.filter(function (x) { return x.id !== e.id; }); S.log.push(e); mark(e.id);
+    if (!save()) { load(); return; }
+    draw(); sync();
     toast(text, function () { remove(e.id); });
   }
-  function remove(id) { S.log = S.log.filter(function (e) { return e.id !== id; }); save(); draw(); }
+  function remove(id) { load(); S.log = S.log.filter(function (e) { return e.id !== id; }); mark(id); save(); draw(); sync(); }
 
   /* 填數字的視窗。fields：[key, 標題, 最小, 最大, 可空白] */
   function ask(title, fields, done, withTime) {
@@ -232,7 +275,7 @@
     items.forEach(function (m) {
       var e = got[m.id], past = isToday ? m.time <= t : true;
       var c = el('div', 'med' + (e ? ' done' : '')), w = el('div', 'what', m.name), s = el('small', '', doseText(m));
-      if (!e && past) { s.appendChild(document.createTextNode('・')); s.appendChild(el('em', '', isToday ? '時間到了' : '沒有紀錄')); }
+      if (!e && past) { s.appendChild(document.createTextNode(' ')); s.appendChild(el('em', '', isToday ? '時間到了' : '沒有紀錄')); }
       if (!e && isToday && !nextUp) { c.className += ' due'; nextUp = true; }
       c.style.setProperty('--c', color(m.name));
       w.appendChild(s); c.appendChild(el('div', 'when', m.time)); c.appendChild(w);
@@ -399,8 +442,8 @@
       var bad = draft.filter(function (m) { return !String(m.name).trim() || !(Number(m.dose) > 0) || !String(m.unit).trim() || !m.time; }).length;
       if (bad || !draft.length) { er.textContent = '每一格都要填，每次的量要大於 0。'; er.hidden = false; return; }
       draft.forEach(function (m) { m.dose = Number(m.dose); m.name = m.name.trim(); m.unit = m.unit.trim(); });
-      S.plans = S.plans.filter(function (p) { return p.from !== today(); }); S.plans.push({ from: today(), items: draft }); draft = null;
-      if (save()) { draw(); toast('已儲存。鬧鐘和行事曆要自己跟著改'); }
+      load(); S.dirty = uid(); S.plans = S.plans.filter(function (p) { return p.from !== today(); }); S.plans.push({ from: today(), items: draft }); draft = null;
+      if (save()) { draw(); sync(); toast('已儲存。鬧鐘和行事曆要自己跟著改'); }
     });
     main.appendChild(er); main.appendChild(ok);
   }
@@ -426,13 +469,18 @@
     var r = el('div', 'pair');
     [['一瓶水 cc', function () { return S.cup; }, function (v) { S.cup = v; }], ['尿量按鈕一 cc', function () { return S.pee[0]; }, function (v) { S.pee[0] = v; }], ['尿量按鈕二 cc', function () { return S.pee[1]; }, function (v) { S.pee[1] = v; }]].forEach(function (k) {
       var l = el('label', '', k[0]), i = el('input'); i.inputMode = 'numeric'; i.value = k[1]();
-      i.onchange = function () { var v = Number(i.value); if (v >= 1 && v <= 3000) { k[2](v); if (save()) toast('已改成 ' + v + ' cc'); } else { i.value = k[1](); toast('請填 1 到 3000 之間的數字'); } };
+      i.onchange = function () { var v = Number(i.value); if (v >= 1 && v <= 3000) { load(); k[2](v); S.dirty = uid(); if (save()) toast('已改成 ' + v + ' cc'); sync(); } else { i.value = k[1](); toast('請填 1 到 3000 之間的數字'); } };
       l.appendChild(i); r.appendChild(l);
     });
     main.appendChild(r);
+    head('Google 雲端');
+    main.appendChild(el('p', 'note', C ? cloudText() + (trouble === 'net' ? '（現在連不上，會自動再試）' : '') + '。每按一次都會存到你的 Google 試算表。' : '還沒連接。把連接碼貼進來，紀錄就會存到你的 Google 試算表。'));
+    main.appendChild(btn('plain', C ? '重新貼連接碼' : '貼上連接碼', function () {
+      var c = prompt('貼上連接碼'); if (c) toast(connect(c) ? '連接中…' : '連接碼不完整，請整段複製再貼一次');
+    }));
     head('備份');
-    main.appendChild(el('p', 'note', '紀錄只存在這支手機裡。換手機或刪掉 App 之前，先存一份備份；建議每次看診前存一次。'));
-    main.appendChild(btn('plain', '存一份備份', function () { give(new Blob([JSON.stringify(S)], { type: 'application/json' }), '腎護日記備份 ' + today() + '.json'); }));
+    main.appendChild(el('p', 'note', C ? '紀錄已經存在 Google 雲端。也可以另外存一份檔案。' : '紀錄只存在這支手機裡。換手機或刪掉 App 之前，先存一份備份；建議每次看診前存一次。'));
+    main.appendChild(btn('plain', '存一份備份', function () { give(new Blob([JSON.stringify({ plans: S.plans, log: S.log, cup: S.cup, pee: S.pee })], { type: 'application/json' }), '腎護日記備份 ' + today() + '.json'); }));
     var file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
     file.onchange = function () {
       var rd = new FileReader();
@@ -440,7 +488,8 @@
         var o = null; try { o = JSON.parse(rd.result); } catch (e) {}
         if (!o || !Array.isArray(o.log) || !Array.isArray(o.plans) || !Array.isArray(o.pee) || !(o.cup > 0)) { toast('這不是腎護日記的備份檔'); return; }
         if (!confirm('備份裡有 ' + o.log.length + ' 筆紀錄，會取代手機裡現在的 ' + S.log.length + ' 筆。要還原嗎？')) return;
-        S = o; draft = null; save(); draw(); toast('已還原');
+        load(); var out = S.out; S.log.concat(o.log).forEach(function (e) { out[e.id] = uid(); });
+        S = { plans: o.plans, log: o.log, cup: o.cup, pee: o.pee, out: out, dirty: uid() }; draft = null; save(); draw(); sync(); toast('已還原');
       };
       if (file.files[0]) rd.readAsText(file.files[0]); file.value = '';
     };
@@ -455,7 +504,7 @@
     main.textContent = ''; 
     var on = isDay(), dt = $('dateText'); $('prev').style.visibility = $('next').style.visibility = on ? '' : 'hidden';
     $('next').disabled = day >= today(); dt.textContent = on ? nice(day) : '腎護日記';
-    if (on) dt.appendChild(el('small', '', day === today() ? '今天' : '補記以前的紀錄'));
+    if (on) dt.appendChild(el('small', '', (day === today() ? '今天' : '補記以前的紀錄') + (C ? '・' + cloudText() : '')));
     Array.prototype.forEach.call($('nav').children, function (b) { if (b.getAttribute('data-tab') === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     if (isDay()) drawToday(); else if (tab === 'report') drawReport(); else drawSet();
     window.scrollTo(0, y);
@@ -468,10 +517,14 @@
   var seen = today();
   function tick() { // 過了午夜換到新的一天；每分鐘更新「時間到了」
     var follow = day === seen; if (today() !== seen) { seen = today(); if (follow) day = seen; }
-    if (isDay() && $('sheet').hidden) draw();
+    if (isDay() && $('sheet').hidden) { load(); draw(); }
+    if (C && pending()) sync();
   }
   setInterval(tick, 60000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { tick(); sync(); } });
+  window.addEventListener('storage', function (e) { if (e.key === KEY) tick(); });
+  window.addEventListener('online', sync);
+  sync();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
