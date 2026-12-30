@@ -104,6 +104,38 @@
 </style>
 </head>
 <body>
+<div id="a2h" hidden style="position:relative;z-index:9;background:#0f7490;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700">
+  <img src="icon-180.png" alt="" width="44" height="44" style="flex:none"><span style="flex:1;line-height:1.35">把「腎護日記」放到手機桌面</span>
+  <button type="button" id="a2hGo" style="flex:none;border:0;background:#ffd98a;color:#12304f;font:inherit;min-height:46px;height:auto;padding:0 14px">加到桌面</button>
+  <button type="button" id="a2hNo" aria-label="關閉" style="flex:none;border:0;background:none;color:#fff;font:inherit;font-size:24px;width:44px;height:46px;padding:0">×</button>
+</div>
+<div id="a2hHelp" hidden role="dialog" aria-modal="true" style="position:fixed;inset:0;z-index:20;background:rgba(10,32,56,.6);display:flex;align-items:flex-end;justify-content:center">
+  <div style="background:#fff;color:#12304f;width:100%;max-width:560px;padding:22px 20px calc(22px + env(safe-area-inset-bottom));font-size:19px;line-height:1.7">
+    <b style="font-size:23px">加到桌面</b><ol id="a2hSteps" style="margin:10px 0 18px;padding-left:28px"></ol>
+    <button type="button" id="a2hOk" style="width:100%;min-height:56px;height:auto;border:0;background:#0f7490;color:#fff;font:inherit;font-weight:800">知道了</button>
+  </div>
+</div>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, u = navigator.userAgent, ask = null, no = false;
+  var ios = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1), mobile = ios || /Android/.test(u);
+  var app = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  var inside = ios ? !/Safari\//.test(u) || /Line\/|FBAN|FBAV|Instagram|CriOS|FxiOS|GSA\//.test(u) : /Line\/|FBAN|FBAV|Instagram|; wv\)/.test(u); // LINE、Claude 等 App 裡打開的
+  try { no = sessionStorage.a2h === '1'; } catch (e) {}
+  function show(e, on) { e.hidden = !on; e.style.display = on ? 'flex' : 'none'; }
+  show($('a2hHelp'), false); show($('a2h'), mobile && !app && !no);
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ask = e; });
+  addEventListener('appinstalled', function () { show($('a2h'), false); });
+  $('a2hNo').onclick = function () { show($('a2h'), false); try { sessionStorage.a2h = '1'; } catch (e) {} };
+  $('a2hOk').onclick = function () { show($('a2hHelp'), false); };
+  $('a2hGo').onclick = function () {
+    if (ask) { ask.prompt(); ask = null; return; }
+    var s = ios ? ['點 <b>分享</b> 按鈕（方框加向上箭頭）', '往下找到 <b>加入主畫面</b>，點它', '右上角按 <b>加入</b>，完成'] : ['點右上角的 <b>⋮</b>', '點 <b>加到主畫面</b>', '按 <b>新增</b>，完成'];
+    if (inside) s.unshift(ios ? '這裡不能直接加。先從選單選 <b>用 Safari 開啟</b>' : '這裡不能直接加。先從選單選 <b>用 Chrome 開啟</b>');
+    $('a2hSteps').innerHTML = s.map(function (x) { return '<li>' + x + '</li>'; }).join(''); show($('a2hHelp'), true);
+  };
+})();
+</script>
 <header><div class="day"><button id="prev" aria-label="前一天">‹</button><div id="dateText"></div><button id="next" aria-label="後一天">›</button></div></header>
 <main id="main"></main>
 <nav id="nav">
@@ -160,7 +192,7 @@
   function mark(id) { S.out[id] = uid(); }
   function pending() { return Object.keys(S.out).length + (S.dirty ? 1 : 0); }
   function parts(o) { return { plans: o.plans, cup: o.cup, pee: o.pee }; }
-  function cloudText() { return !C ? '' : trouble === 'key' ? '連接碼不對' : pending() ? '等待存到雲端' : '已存雲端'; }
+  function cloudText() { return !C ? '' : trouble === 'key' ? '連接碼不對' : pending() ? '等待存到雲端' : C.fresh ? '正在連接雲端' : '已存雲端'; }
   function connect(code) {
     var m = /^(https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec|http:\/\/127\.0\.0\.1:\d+\/exec)#(\w{20,})$/.exec(code.trim());
     if (!m) return false;
@@ -555,7 +587,9 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { tick(); sync(); } });
   window.addEventListener('storage', function (e) { if (e.key === KEY) tick(); });
   window.addEventListener('online', sync);
-  sync();
+  // 專用連結 #c=部署編號.密碼：打開就自動連上雲端
+  var hc = /^#c=([\w-]+)\.(\w{20,})$/.exec(location.hash);
+  if (hc && (!C || C.key !== hc[2])) connect('https://script.google.com/macros/s/' + hc[1] + '/exec#' + hc[2]); else sync();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
