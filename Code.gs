@@ -3,10 +3,13 @@
 var HEAD = ['日期', '時間', '項目', '內容', '編號', '更新', '原始資料'];
 var KINDS = { med: '吃藥', water: '喝水', urine: '尿量', wt: '體重', bp: '血壓' };
 
+var URL_ = ''; // 部署後填上 /exec 網址，再執行一次 setup，連接碼就會寫進試算表
+
 function setup() { // 第一次在編輯器執行
   sheet_('紀錄'); sheet_('設定');
   var p = PropertiesService.getScriptProperties();
   if (!p.getProperty('KEY')) p.setProperty('KEY', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''));
+  if (URL_) sheet_('連接碼').getRange(1, 1, 2, 1).setValues([['連接碼（整段複製，貼到 App 的「設定」。不要傳給別人）'], [URL_ + '#' + p.getProperty('KEY')]]);
 }
 function sheet_(name) {
   var ss = SpreadsheetApp.getActiveSpreadsheet(), s = ss.getSheetByName(name);
