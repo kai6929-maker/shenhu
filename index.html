@@ -78,8 +78,6 @@
   .btns .plain { margin: 0; }
   .err { color: var(--warn); font-weight: 700; margin: 10px 0 0; }
   .note { font-size: 17px; color: var(--soft); margin: 8px 0 14px; }
-  .check { background: #fff6df; border-left: 8px solid #d99100; padding: 14px; margin: 0 0 14px; color: #4d3500; }
-  .check b { display: block; font-size: 20px; }
   .row { background: #fff; border: 1px solid var(--line); border-left: 8px solid var(--c); padding: 10px 12px 12px; margin-bottom: 10px; }
   .row .g { display: grid; grid-template-columns: 1.25fr .55fr 1.1fr; gap: 8px; }
   .row label { margin-top: 0; font-size: 15px; }
@@ -131,6 +129,10 @@
     try { raw = localStorage.getItem(KEY); } catch (e) {}
     if (raw) { try { S = JSON.parse(raw); } catch (e) { try { localStorage.setItem(KEY + '-damaged', raw); } catch (x) {} } }
     if (!S) S = { plans: [], log: [], cup: 450, pee: [150, 200] };
+    if (!S.plans.length) { // 第一次打開就能用
+      S.plans.push({ from: today(), items: JSON.parse(JSON.stringify(DEFAULT)) });
+      try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+    }
     S.plans.forEach(function (p) { p.items.forEach(function (m) { // 舊寫法「5 mg」改成「1 顆 (5 mg)」，量一樣
       if (/^b[123]$/.test(m.id) && m.name === 'FK 506' && m.dose === 5 && m.unit === 'mg') { m.dose = 1; m.unit = '顆 (5 mg)'; }
     }); });
@@ -380,8 +382,8 @@
   }
 
   /* ---------- 設定 ---------- */
-  function editor(first) {
-    if (!draft) draft = JSON.parse(JSON.stringify(first ? DEFAULT : planOf(today())));
+  function editor() {
+    if (!draft) draft = JSON.parse(JSON.stringify(planOf(today())));
     draft.forEach(function (m, i) {
       var r = el('div', 'row'), top = el('div', 'top'), g = el('div', 'g'); r.style.setProperty('--c', color(m.name));
       function f(box, label, key, type) {
@@ -393,20 +395,14 @@
     });
     main.appendChild(btn('plain', '加一個吃藥時間', function () { draft.push({ id: uid(), name: '', dose: '', unit: '顆', time: '08:00' }); draw(true); }));
     var er = el('p', 'err'); er.hidden = true; er.setAttribute('role', 'alert');
-    var ok = btn('plain main', first ? '我對過藥袋了，開始使用' : '我對過藥袋了，儲存', function () {
+    var ok = btn('plain main', '儲存用藥時間', function () {
       var bad = draft.filter(function (m) { return !String(m.name).trim() || !(Number(m.dose) > 0) || !String(m.unit).trim() || !m.time; }).length;
       if (bad || !draft.length) { er.textContent = '每一格都要填，每次的量要大於 0。'; er.hidden = false; return; }
       draft.forEach(function (m) { m.dose = Number(m.dose); m.name = m.name.trim(); m.unit = m.unit.trim(); });
       S.plans = S.plans.filter(function (p) { return p.from !== today(); }); S.plans.push({ from: today(), items: draft }); draft = null;
-      if (save()) { tab = first ? 'med' : 'set'; draw(); toast(first ? '設定好了' : '已儲存。鬧鐘和行事曆要自己跟著改'); }
+      if (save()) { draw(); toast('已儲存。鬧鐘和行事曆要自己跟著改'); }
     });
     main.appendChild(er); main.appendChild(ok);
-  }
-  function drawFirst() {
-    head('先對一次藥袋');
-    var c = el('div', 'check'); c.appendChild(el('b', '', '這是照你說的內容填的'));
-    c.appendChild(document.createTextNode('請拿最新的藥袋，核對每一個時間、每次的量和單位。和藥袋不一樣，或不確定，先問移植團隊或藥師。')); main.appendChild(c);
-    editor(true);
   }
   function ics() {
     var g = {}, n = today().replace(/-/g, ''), out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//shenhu//zh-Hant', 'CALSCALE:GREGORIAN'];
@@ -425,7 +421,7 @@
     main.appendChild(btn('plain', '加到手機行事曆', function () { give(new Blob([ics()], { type: 'text/calendar' }), '吃藥提醒.ics'); }));
     head('用藥時間');
     main.appendChild(el('p', 'note', '醫生改藥時在這裡改。從今天開始算，以前的紀錄不會變。'));
-    editor(!S.plans.length);
+    editor();
     head('按一下記多少');
     var r = el('div', 'pair');
     [['一瓶水 cc', function () { return S.cup; }, function (v) { S.cup = v; }], ['尿量按鈕一 cc', function () { return S.pee[0]; }, function (v) { S.pee[0] = v; }], ['尿量按鈕二 cc', function () { return S.pee[1]; }, function (v) { S.pee[1] = v; }]].forEach(function (k) {
@@ -455,13 +451,13 @@
   function isDay() { return tab === 'med' || tab === 'flow' || tab === 'body'; }
   function draw(keep) {
     if (!keep) draft = null;
-    var y = window.scrollY, first = !S.plans.length;
+    var y = window.scrollY;
     main.textContent = ''; 
-    var on = isDay() && !(first && tab === 'med'), dt = $('dateText'); $('prev').style.visibility = $('next').style.visibility = on ? '' : 'hidden';
+    var on = isDay(), dt = $('dateText'); $('prev').style.visibility = $('next').style.visibility = on ? '' : 'hidden';
     $('next').disabled = day >= today(); dt.textContent = on ? nice(day) : '腎護日記';
     if (on) dt.appendChild(el('small', '', day === today() ? '今天' : '補記以前的紀錄'));
     Array.prototype.forEach.call($('nav').children, function (b) { if (b.getAttribute('data-tab') === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-    if (first && tab === 'med') drawFirst(); else if (isDay()) drawToday(); else if (tab === 'report') drawReport(); else drawSet();
+    if (isDay()) drawToday(); else if (tab === 'report') drawReport(); else drawSet();
     window.scrollTo(0, y);
   }
   Array.prototype.forEach.call($('nav').children, function (b) { b.onclick = function () { tab = b.getAttribute('data-tab'); draw(); window.scrollTo(0, 0); }; });
@@ -472,7 +468,7 @@
   var seen = today();
   function tick() { // 過了午夜換到新的一天；每分鐘更新「時間到了」
     var follow = day === seen; if (today() !== seen) { seen = today(); if (follow) day = seen; }
-    if (isDay() && !(tab === 'med' && !S.plans.length) && $('sheet').hidden) draw();
+    if (isDay() && $('sheet').hidden) draw();
   }
   setInterval(tick, 60000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
